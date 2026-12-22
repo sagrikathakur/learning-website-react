@@ -1,0 +1,20 @@
+name: First Workflow
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  hello:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Print welcome message
+        run: echo "Hello! My first GitHub Actions workflow is working."
+
+      - name: List project files
+        run: ls -la
