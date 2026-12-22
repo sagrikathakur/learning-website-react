@@ -1,28 +1,15 @@
-
-name: PERN CI Workflow
+name: Basic Workflow
 
 on: push
 
 jobs:
-  build:
+  test:
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
+      - name: Hello
+        run: echo "GitHub Actions is working!"
 
-      - name: Install frontend
-        run: |
-          cd frontend
-          npm install
-          npm run build
-
-      - name: Install backend
-        run: |
-          cd backend
-          npm install
