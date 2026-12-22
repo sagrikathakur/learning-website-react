@@ -1,7 +1,10 @@
 import { clerkClient } from '@clerk/express';
-import Course from '../models/Course.js';
-import Purchase from '../models/Purchase.js';
-import User from '../models/User.js';
+import { createCourse, findCoursesByEducator } from '../models/Course.js';
+import {
+  getEducatorCompletedEarnings,
+  getEducatorEnrolledStudents,
+} from '../models/Purchase.js';
+import { query } from '../configs/postgres.js';
 import { uploadBufferToCloudinary } from '../configs/cloudinary.js';
 
 // Update authenticated user role to educator
@@ -39,7 +42,7 @@ export const addCourse = async (req, res) => {
     const imageUpload = await uploadBufferToCloudinary(imageFile.buffer);
     parsedCourseData.courseThumbnail = imageUpload.secure_url;
 
-    const newCourse = await Course.create(parsedCourseData);
+    const newCourse = await createCourse(parsedCourseData);
 
     res.status(201).json({ success: true, message: 'Course added', course: newCourse });
   } catch (error) {
@@ -50,8 +53,7 @@ export const addCourse = async (req, res) => {
 // Get all courses belonging to the logged-in educator
 export const getEducatorCourses = async (req, res) => {
   try {
-    const educator = req.userId;
-    const courses = await Course.find({ educator }).sort({ createdAt: -1 });
+    const courses = await findCoursesByEducator(req.userId);
     res.json({ success: true, courses });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -61,42 +63,37 @@ export const getEducatorCourses = async (req, res) => {
 // Get educator dashboard metrics (totalEarnings, enrolledStudentsData, totalCourses)
 export const educatorDashboardData = async (req, res) => {
   try {
-    const educator = req.userId;
-    const courses = await Course.find({ educator });
-    const totalCourses = courses.length;
+    const educatorId = req.userId;
 
-    const courseIds = courses.map((course) => course._id);
+    const [courses, totalEarnings, enrolledRes] = await Promise.all([
+      findCoursesByEducator(educatorId),
+      getEducatorCompletedEarnings(educatorId),
+      query(
+        `SELECT c.course_title, u.id AS student_id, u.name AS student_name, u.image_url AS student_image_url
+         FROM enrollments e
+         JOIN courses c ON c.id = e.course_id
+         JOIN users u ON u.id = e.user_id
+         WHERE c.educator_id = $1
+         ORDER BY e.enrolled_at DESC`,
+        [educatorId]
+      ),
+    ]);
 
-    const purchases = await Purchase.find({
-      courseId: { $in: courseIds },
-      status: 'completed',
-    });
-
-    const totalEarnings = Number(
-      purchases.reduce((sum, purchase) => sum + purchase.amount, 0).toFixed(2)
-    );
-
-    const enrolledStudentsData = [];
-    for (const course of courses) {
-      const students = await User.find(
-        { _id: { $in: course.enrolledStudents } },
-        'name imageUrl'
-      );
-
-      students.forEach((student) => {
-        enrolledStudentsData.push({
-          courseTitle: course.courseTitle,
-          student,
-        });
-      });
-    }
+    const enrolledStudentsData = enrolledRes.rows.map((row) => ({
+      courseTitle: row.course_title,
+      student: {
+        _id: row.student_id,
+        name: row.student_name,
+        imageUrl: row.student_image_url,
+      },
+    }));
 
     res.json({
       success: true,
       dashboardData: {
         totalEarnings,
         enrolledStudentsData,
-        totalCourses,
+        totalCourses: courses.length,
       },
     });
   } catch (error) {
@@ -107,24 +104,7 @@ export const educatorDashboardData = async (req, res) => {
 // Get enrolled students list with purchase date
 export const getEnrolledStudentsData = async (req, res) => {
   try {
-    const educator = req.userId;
-    const courses = await Course.find({ educator });
-    const courseIds = courses.map((course) => course._id);
-
-    const purchases = await Purchase.find({
-      courseId: { $in: courseIds },
-      status: 'completed',
-    })
-      .populate('userId', 'name imageUrl')
-      .populate('courseId', 'courseTitle')
-      .sort({ createdAt: -1 });
-
-    const enrolledStudents = purchases.map((purchase) => ({
-      student: purchase.userId,
-      courseTitle: purchase.courseId?.courseTitle || '',
-      purchaseDate: purchase.createdAt,
-    }));
-
+    const enrolledStudents = await getEducatorEnrolledStudents(req.userId);
     res.json({ success: true, enrolledStudents });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });

@@ -2,7 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import 'dotenv/config';
 import { clerkMiddleware } from '@clerk/express';
-import connectDB from './configs/mongodb.js';
+import connectDB from './configs/postgres.js';
 import connectCloudinary from './configs/cloudinary.js';
 import educatorRouter from './routes/educatorRoutes.js';
 import courseRouter from './routes/courseRoutes.js';
