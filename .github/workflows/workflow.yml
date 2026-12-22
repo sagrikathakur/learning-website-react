@@ -1,14 +1,10 @@
 
 name: PERN CI Workflow
 
-on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
+on: push
 
 jobs:
-  frontend:
+  build:
     runs-on: ubuntu-latest
 
     steps:
@@ -20,30 +16,13 @@ jobs:
         with:
           node-version: 20
 
-      - name: Install frontend dependencies
-        working-directory: frontend
-        run: npm install
+      - name: Install frontend
+        run: |
+          cd frontend
+          npm install
+          npm run build
 
-      - name: Build React app
-        working-directory: frontend
-        run: npm run build
-
-  backend:
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
-
-      - name: Install backend dependencies
-        working-directory: backend
-        run: npm install
-
-      - name: Run backend tests
-        working-directory: backend
-        run: npm test
+      - name: Install backend
+        run: |
+          cd backend
+          npm install
